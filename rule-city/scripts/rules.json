@@ -1,0 +1,42 @@
+{
+  "seed": 1394,
+  "size": 320,
+  "terrain": { "relief": 7.0, "rim": 20.0, "valley": 70.0 },
+  "stream": { "width": 7.0, "depth": 1.6, "fall": 0.006, "keep_clear": 4.0 },
+  "roads": {
+    "main":  { "width": 9.0, "bend": 7,  "grade": 0.08 },
+    "lane":  { "width": 4.0, "bend": 13, "grade": 0.14, "gap": [26, 46], "length": [60, 130], "lean": [8, 34] },
+    "alley": { "width": 2.4, "bend": 19, "grade": 0.18, "gap": [17, 34], "length": [24, 62],  "lean": [6, 38] },
+    "keep_apart": 15.0
+  },
+  "wall": { "on": true, "radius": 0.42, "height": 5.0, "thick": 2.2, "piece": 4.0, "gate_open": 5.0 },
+  "lots": { "setback": 1.0, "side_gap": [0.9, 2.6], "jitter": 7, "max_drop": 4.0, "vacant": 0.1, "sill": [-0.2, 0.7] },
+  "kinds": {
+    "choga": {
+      "name": "초가", "share_near": 0.5, "share_far": 0.9,
+      "lot_w": [9.5, 13.5], "lot_d": [10.5, 14.5], "bay": [2.1, 2.5], "bays": [3, 4], "deep": [3.4, 4.2],
+      "plinth": [0.25, 0.42], "post": [2.1, 2.35], "eave": 0.65, "rise": [1.5, 1.9],
+      "plan": { "일자": 5, "ㄱ자": 4 },
+      "roof": { "우진각이엉": 6, "맞배이엉": 2, "까치구멍": 2 },
+      "wall": { "흙벽": 5, "회벽": 2, "판벽": 2 },
+      "fence": { "막돌담": 4, "싸리울": 4, "흙담": 2 },
+      "age": { "새이엉": 3, "묵은이엉": 4, "박덩굴": 3 }
+    },
+    "giwa": {
+      "name": "기와집",
+      "lot_w": [14, 19], "lot_d": [15, 20], "bay": [2.3, 2.7], "bays": [4, 6], "deep": [4.2, 5.2],
+      "plinth": [0.5, 0.8], "post": [2.5, 2.8], "eave": 0.9, "rise": [2.0, 2.5],
+      "plan": { "일자": 2, "ㄱ자": 5 },
+      "roof": { "팔작": 5, "맞배": 3, "우진각": 2 },
+      "wall": { "회벽": 5, "판벽": 2, "화방벽": 2 },
+      "fence": { "기와담": 5, "사고석담": 3, "막돌담": 2 },
+      "age": { "말끔": 4, "이끼": 4, "깨진기와": 2 }
+    }
+  },
+  "living": { "well_every": 75, "jars": [3, 7], "fruit_tree": 0.45, "garden": 0.4, "wild_trees": 900 },
+  "gate": {
+    "float_max": 0.02, "bury_min": 0.05, "road_gap_max": 0.15, "path_width": 1.0, "step_max": 0.26,
+    "grid_max": 0.45, "spacing_cv_min": 0.12, "same_near": 3, "combos_min_ratio": 0.5,
+    "living_min": 3, "well_reach": 120, "wall_gap_max": 0.05
+  }
+}

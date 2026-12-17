@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>규칙으로 지은 마을</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8da; font: 15px/1.5 Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #fff }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none }
+  canvas:active { cursor: grabbing }
+  aside { position: fixed; left: 16px; top: 16px; width: 290px; max-height: calc(100% - 32px); box-sizing: border-box; padding: 16px 18px; background: rgba(18, 20, 19, .9); border-radius: 12px; overflow: auto }
+  h1 { font-size: 18px; margin: 0 0 4px } p { margin: 0 0 10px }
+  .ok { color: #fff; font-weight: 700 } .no { color: #ff5a3c; font-weight: 700 }
+  button { font: inherit; color: #fff; background: #343a37; border: 0; border-radius: 8px; padding: 6px 12px; margin: 0 4px 8px 0; cursor: pointer }
+  button:hover, button:focus-visible { background: #4b534f }
+  ol { list-style: none; margin: 8px 0 0; padding: 0 } li button { display: block; width: 100%; text-align: left; margin: 0 0 6px } li b { color: #ff5a3c }
+  @media (max-width: 640px) { aside { width: auto; right: 16px; max-height: 38% } }
+</style>
+<canvas aria-label="규칙으로 지은 마을의 3D 모형"></canvas>
+<aside>
+  <h1 id="t"></h1><p id="s"></p>
+  <button data-v="0">비스듬히</button><button data-v="1">위에서</button><button data-v="2">길 높이에서</button>
+  <p>끌면 돌고, 오른쪽 버튼(또는 Shift)으로 끌면 옮겨지고, 휠로 다가갑니다.</p>
+  <ol id="l"></ol>
+</aside>
+<script>
+const D = /*도시*/null;
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), cv = document.querySelector("canvas"), gl = cv.getContext("webgl2", { antialias: true });
+const $ = id => document.getElementById(id);
+$("t").textContent = `집 ${D.houses}채 · 길 ${D.roads}줄 · 시드 ${D.seed}`;
+$("s").textContent = !D.checked ? "아직 관문 검사를 하지 않았습니다" : D.pins.length ? `관문에 ${D.pins.length}곳이 걸렸습니다` : "모든 관문을 통과했습니다"; $("s").className = D.pins.length ? "no" : "ok";
+if (!gl) { $("s").textContent = "이 브라우저는 3D(WebGL2)를 지원하지 않습니다"; throw 0; }
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+const P = gl.createProgram();
+gl.attachShader(P, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec3 p; in vec4 c; uniform mat4 m; out vec3 w; out vec3 k; void main(){ w = p; k = c.rgb; gl_Position = m * vec4(p, 1.); }`));
+gl.attachShader(P, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec3 w; in vec3 k; uniform vec3 eye; uniform float lit; out vec4 o;
+void main(){ vec3 n = normalize(cross(dFdx(w), dFdy(w))); if (dot(n, eye - w) < 0.) n = -n;
+  float sun = max(dot(n, normalize(vec3(-.55, -.45, .72))), 0.); vec3 a = pow(k, vec3(2.2));
+  vec3 c = a * (mix(vec3(.30, .27, .24), vec3(.42, .50, .62), n.z * .5 + .5) + vec3(1.15, 1.02, .82) * sun); c = mix(c, a * 1.3, lit);
+  c = mix(c, vec3(.62, .69, .71), (1. - lit) * (1. - exp(-pow(length(eye - w) / 800., 2.)))); o = vec4(pow(c, vec3(1. / 2.2)), 1.); }`));
+gl.linkProgram(P); gl.useProgram(P);
+const U = n => gl.getUniformLocation(P, n), A = n => gl.getAttribLocation(P, n);
+function mesh(v, c, i) {
+  const a = gl.createVertexArray(); gl.bindVertexArray(a);
+  for (const [n, d, s, t, norm] of [["p", v, 3, gl.FLOAT, false], ["c", c, 4, gl.UNSIGNED_BYTE, true]]) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(A(n)); gl.vertexAttribPointer(A(n), s, t, norm, 0, 0); }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW); return { a, n: i.length };
+}
+const city = mesh(new Float32Array(bytes(D.v).buffer), bytes(D.c), new Uint32Array(bytes(D.i).buffer));
+const pv = [], pi = []; for (const { at: [x, y, z] } of D.pins) { const k = pv.length / 3; for (const [a, b, h] of [[0, 0, 0], [1, 0, 7], [0, 1, 7], [-1, 0, 7], [0, -1, 7], [0, 0, 9]]) pv.push(x + a * 0.6, y + b * 0.6, z + h * 0.6); for (let n = 0; n < 4; n++) pi.push(k, k + 1 + n, k + 1 + (n + 1) % 4, k + 5, k + 1 + n, k + 1 + (n + 1) % 4); }
+const pins = pi.length ? mesh(new Float32Array(pv), new Uint8Array(pv.length / 3 * 4).map((_, i) => [240, 40, 24, 255][i % 4]), new Uint32Array(pi)) : null;
+const VIEW = [{ yaw: -118, tilt: 32, far: 235, at: [0, -6, D.ground] }, { yaw: -90, tilt: 89, far: 330, at: [0, 0, D.ground] }, { yaw: -165, tilt: 7, far: 34, at: [0, 31, D.ground + 2] }];
+const ask = location.hash.slice(1), first = /^핀\d+$/.test(decodeURI(ask)) && D.pins[+decodeURI(ask).slice(1)] ? { yaw: -118, tilt: 22, far: 34, at: D.pins[+decodeURI(ask).slice(1)].at } : VIEW[+ask] || VIEW[0];   // 주소 끝에 #1(위) #2(길 높이) #핀0(걸린 곳)
+let now = structuredClone(first), to = structuredClone(first), dirty = true;
+const go = v => { to = structuredClone(v); while (to.yaw - now.yaw > 180) to.yaw -= 360; while (now.yaw - to.yaw > 180) to.yaw += 360; dirty = true; };
+document.querySelectorAll("[data-v]").forEach(b => (b.onclick = () => go(VIEW[b.dataset.v])));
+for (const f of D.pins.slice(0, 60)) { const li = document.createElement("li"), b = document.createElement("button"), k = document.createElement("b"); k.textContent = f.gate + " "; b.append(k, `${f.where}: ${f.why}`); b.onclick = () => go({ yaw: now.yaw, tilt: 30, far: 30, at: f.at }); li.append(b); $("l").append(li); }
+const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[i * 4 + j] += b[i * 4 + k] * a[k * 4 + j]; return o; };
+const sub = (a, b) => a.map((v, i) => v - b[i]), norm = a => { const l = Math.hypot(...a); return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function draw() {
+  requestAnimationFrame(draw);
+  const w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(cv.clientHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty = true; }
+  if (!dirty) return; let gap = 0; for (const k of ["yaw", "tilt", "far"]) { gap += Math.abs(to[k] - now[k]); now[k] += (to[k] - now[k]) * 0.16; } now.at = now.at.map((v, i) => { gap += Math.abs(to.at[i] - v); return v + (to.at[i] - v) * 0.16; }); dirty = gap > 0.01;
+  const y = now.yaw * Math.PI / 180, t = now.tilt * Math.PI / 180, eye = [now.at[0] + now.far * Math.cos(t) * Math.cos(y), now.at[1] + now.far * Math.cos(t) * Math.sin(y), now.at[2] + now.far * Math.sin(t)];
+  const f = norm(sub(now.at, eye)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), n = Math.max(0.3, now.far / 200), z = 1500, s = 1 / Math.tan(0.36);
+  const look = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1]), proj = new Float32Array([s * h / w, 0, 0, 0, 0, s, 0, 0, 0, 0, (z + n) / (n - z), -1, 0, 0, 2 * z * n / (n - z), 0]);
+  gl.viewport(0, 0, w, h); gl.clearColor(.81, .85, .86, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.uniformMatrix4fv(U("m"), false, mul(proj, look)); gl.uniform3fv(U("eye"), eye);
+  for (const [o, lit] of [[city, 0], [pins, 1]]) if (o) { gl.uniform1f(U("lit"), lit); gl.bindVertexArray(o.a); gl.drawElements(gl.TRIANGLES, o.n, gl.UNSIGNED_INT, 0); }
+}
+const held = new Map(); let pinch = 0;
+cv.oncontextmenu = e => e.preventDefault();
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); held.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
+cv.onpointerup = cv.onpointercancel = e => { held.delete(e.pointerId); pinch = 0; };
+cv.onpointermove = e => {
+  const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]); dirty = true;
+  if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) to.far = Math.max(6, Math.min(600, to.far * pinch / d)); pinch = d; }
+  if (e.buttons & 2 || e.shiftKey || held.size === 2) { const k = now.far / cv.clientHeight * 0.75, y = now.yaw * Math.PI / 180; to.at[0] += k * (dx * Math.sin(y) - dy * Math.cos(y)); to.at[1] += k * (-dx * Math.cos(y) - dy * Math.sin(y)); }
+  else { to.yaw -= dx * 0.3; to.tilt = Math.max(3, Math.min(89, to.tilt + dy * 0.25)); }
+};
+cv.addEventListener("wheel", e => { e.preventDefault(); to.far = Math.max(6, Math.min(600, to.far * Math.exp(e.deltaY * 0.001))); dirty = true; }, { passive: false });
+draw();
+</script>
+</html>
