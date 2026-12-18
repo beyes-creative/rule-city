@@ -15,7 +15,9 @@ AI 로 한양을 지으면서 배운 것을 누구나 쓸 수 있게 묶었습�
 
 ## 바로 해 보기
 
-파이썬 3.9 이상만 있으면 됩니다. 더 설치할 것도, 인터넷도 필요 없습니다. 맥에서는 `python` 대신 `python3` 을 씁니다.
+GitHub의 Code → Download ZIP으로 내려받아 압축을 푼 뒤, README.md가 있는 폴더에서 터미널을 엽니다.
+파이썬 3.9 이상이 필요합니다. `python --version`으로 확인하세요. 맥에서는 아래 명령의 `python` 대신 `python3` 을 씁니다.
+파이썬 설치 후에는 추가 패키지나 인터넷 연결이 필요 없습니다.
 
 ```
 python rule-city/scripts/plan_city.py --out city.json --seed 7
@@ -23,7 +25,11 @@ python rule-city/scripts/gate.py city.json
 python rule-city/scripts/view.py city.json
 ```
 
-생긴 `city.html` 을 브라우저로 열면 마을을 둘러볼 수 있습니다. `--seed` 숫자를 바꾸면 다른 마을이 나옵니다.
+생긴 `city.html` 을 WebGL2를 지원하는 최신 브라우저로 열면 마을을 둘러볼 수 있습니다.
+검사에서 막힘(종료 코드 1)이 나와도 마지막 명령을 따로 실행하면 문제 위치를 빨간 핀으로 볼 수 있습니다.
+`--seed` 숫자를 바꾸면 다른 마을이 나옵니다. 도시 또는 규칙을 바꾸면 검사와 HTML 생성을 다시 실행하세요.
+`gate.py --only`는 일부 검사만 실행하며 전체 통과가 아닙니다. 사용자 지정 규칙을 검사에 썼다면 `view.py`에도 같은 `--rules` 파일을 지정하세요.
+기존 버전의 report.json은 새 검사로 갱신해야 합니다.
 
 ## 하드 게이트
 

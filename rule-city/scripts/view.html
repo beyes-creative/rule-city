@@ -27,7 +27,11 @@ const D = /*도시*/null;
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), cv = document.querySelector("canvas"), gl = cv.getContext("webgl2", { antialias: true });
 const $ = id => document.getElementById(id);
 $("t").textContent = `집 ${D.houses}채 · 길 ${D.roads}줄 · 시드 ${D.seed}`;
-$("s").textContent = !D.checked ? "아직 관문 검사를 하지 않았습니다" : D.pins.length ? `관문에 ${D.pins.length}곳이 걸렸습니다` : "모든 관문을 통과했습니다"; $("s").className = D.pins.length ? "no" : "ok";
+$("s").textContent = !D.checked ? "아직 관문 검사를 하지 않았습니다"
+  : D.passed ? "모든 관문을 통과했습니다"
+  : (D.complete ? "전체 검사" : `부분 검사 ${D.checked_count}/${D.total_gates} (전체 미검사)`)
+    + (D.failures ? ` · 막힘 ${D.failures}건${D.failures > D.pins.length ? ` (핀 ${D.pins.length}개 표시)` : ""}` : " · 오류 없음");
+$("s").className = D.failures ? "no" : D.passed ? "ok" : "";
 if (!gl) { $("s").textContent = "이 브라우저는 3D(WebGL2)를 지원하지 않습니다"; throw 0; }
 const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
 const P = gl.createProgram();

@@ -1,6 +1,6 @@
 """city.json 을 브라우저로 열어 보는 파일 하나(HTML)로 만든다. 관문에 걸린 곳은 빨간 핀으로 선다.
 
-    python view.py city.json [--out city.html] [--report report.json] [--obj city.obj]
+    python view.py city.json [--out city.html] [--report report.json] [--rules rules.json] [--obj city.obj]
 
 인터넷도 추가 설치도 필요 없다. --obj 를 주면 블렌더·언리얼이 읽는 모형도 함께 쓴다(미터, Z 위).
 숫자가 다 맞아도 눈으로 한 번은 돌려 본다. 관문은 '틀린 곳'만 알고 '못생긴 곳'은 모른다.
@@ -8,11 +8,13 @@
 import argparse
 from array import array
 import base64
+import hashlib
 import json
 import math
 from pathlib import Path
 
 from geo import Ground, rect
+from gate import Gate
 
 COLOR = {
     "길": (176, 141, 101), "골목": (164, 131, 94), "물": (62, 104, 116), "돌": (158, 150, 136), "흙": (186, 152, 108), "기둥": (98, 62, 40),
@@ -203,19 +205,37 @@ if __name__ == "__main__":
     ap.add_argument("city", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--report", type=Path)
+    ap.add_argument("--rules", type=Path, default=Path(__file__).with_name("rules.json"))
     ap.add_argument("--obj", type=Path)
     args = ap.parse_args()
-    city = json.loads(args.city.read_text("utf8"))
+    raw = args.city.read_bytes()
+    city = json.loads(raw.decode("utf8"))
     report = args.report or args.city.with_name("report.json")
-    found = json.loads(report.read_text("utf8")) if report.exists() else None
-    if found and found["seed"] != city["seed"]:
-        found = None    # 다른 도시의 검사 결과다
+    found = None
+    if report.exists():
+        try:
+            candidate = json.loads(report.read_text("utf8"))
+            if (isinstance(candidate, dict)
+                    and candidate.get("seed") == city["seed"]
+                    and candidate.get("city_sha256") == hashlib.sha256(raw).hexdigest()
+                    and candidate.get("rules_sha256") == hashlib.sha256(args.rules.read_bytes()).hexdigest()
+                    and isinstance(candidate.get("found"), list)
+                    and isinstance(candidate.get("checked_gates"), list)):
+                found = candidate
+        except (ValueError, OSError):
+            pass
+        if found is None:
+            print("이전 검사 결과를 사용할 수 없습니다. gate.py 를 다시 돌리세요.")
+    complete = bool(found and found.get("complete") is True
+                    and sorted(found["checked_gates"]) == sorted(Gate.ALL))
+    passed = bool(complete and found.get("passed") is True and not found["found"])
     mesh, G = build(city), Ground(**city["ground"])
     if args.obj:
         obj(mesh, args.obj)
         print(f"{args.obj}: 삼각형 {len(mesh.i) // 3:,}개")
     pins = [dict(f, at=[f["at"][0], f["at"][1], max(G(*f["at"][:2]), *f["at"][2:])]) for f in (found or {}).get("found", [])][:400]
-    data = dict(seed=city["seed"], houses=len(city["houses"]), roads=len(city["roads"]), checked=bool(found), pins=pins, ground=G(0, 0),
+    data = dict(seed=city["seed"], houses=len(city["houses"]), roads=len(city["roads"]), checked=bool(found), complete=complete, passed=passed, failures=len((found or {}).get("found", [])),
+                checked_count=len((found or {}).get("checked_gates", [])), total_gates=len(Gate.ALL), pins=pins, ground=G(0, 0),
                 v=base64.b64encode(mesh.v.tobytes()).decode(), c=base64.b64encode(mesh.c.tobytes()).decode(), i=base64.b64encode(mesh.i.tobytes()).decode())
     page = (Path(__file__).with_name("view.html")).read_text("utf8").replace("/*도시*/null", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
     out = args.out or args.city.with_suffix(".html")

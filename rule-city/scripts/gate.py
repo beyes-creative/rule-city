@@ -6,6 +6,7 @@
 걸린 곳은 좌표까지 report.json 에 남으니 view.py 로 열면 빨간 핀으로 보인다.
 """
 import argparse
+import hashlib
 from collections import Counter
 import json
 import math
@@ -290,14 +291,21 @@ if __name__ == "__main__":
     ap.add_argument("--report", type=Path)
     ap.add_argument("--only", default=",".join(Gate.ALL))
     args = ap.parse_args()
-    city, names = json.loads(args.city.read_text("utf8")), args.only.split(",")
-    gate = Gate(city, json.loads(args.rules.read_text("utf8")))
+    raw = args.city.read_bytes()
+    city, names = json.loads(raw.decode("utf8")), args.only.split(",")
+    if any(name not in Gate.ALL for name in names) or len(set(names)) != len(names):
+        ap.error("--only: unknown or duplicate gate")
+    complete = set(names) == set(Gate.ALL)
+    rules_raw = args.rules.read_bytes()
+    gate = Gate(city, json.loads(rules_raw.decode("utf8")))
     found = gate.run(names)
     count = Counter(f["gate"] for f in found)
     for name in names:
         print(f"{'막힘' if count[name] else '통과'}  {name:<4} {str(count[name]) + '건' if count[name] else ''}")
         for f in [f for f in found if f["gate"] == name][:3]:
             print(f"        {f['where']}: {f['why']}  (x {f['at'][0]}, y {f['at'][1]})")
-    (args.report or args.city.with_name("report.json")).write_text(json.dumps(dict(seed=city["seed"], passed=not found, count=count, found=found, note=gate.note), ensure_ascii=False, indent=1), "utf8")
-    print(f"\n{'관문 통과' if not found else f'막힘 {len(found)}건. 규칙이나 생성기를 고치고 처음부터 다시 지으세요'}  {gate.note or ''}")
+    (args.report or args.city.with_name("report.json")).write_text(json.dumps(dict(seed=city["seed"], city_sha256=hashlib.sha256(raw).hexdigest(), rules_sha256=hashlib.sha256(rules_raw).hexdigest(), checked_gates=names, complete=complete, passed=complete and not found, count=count, found=found, note=gate.note), ensure_ascii=False, indent=1), "utf8")
+    if not complete:
+        print(f"부분 검사 {len(names)}/{len(Gate.ALL)} (전체 미검사)")
+    print(f"\n{('관문 통과' if complete else '부분 검사 통과') if not found else f'막힘 {len(found)}건. 규칙이나 생성기를 고치고 처음부터 다시 지으세요'}  {gate.note or ''}")
     sys.exit(1 if found else 0)
